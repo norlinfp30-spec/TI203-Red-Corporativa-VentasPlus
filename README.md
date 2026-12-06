@@ -43,7 +43,7 @@ Diseño e implementación de una infraestructura de red corporativa multisede pa
 | **Nolberto Francisco Pérez** | `2025-2263` | Arquitectura general, Core/WAN (OSPF, IPsec), Servidor Ubuntu y Python |
 | **Lia** | `2025-XXXX` | Configuración de sucursales, direccionamiento VLSM y pruebas de conectividad |
 | **Sebastian** | `2025-XXXX` | Seguridad de capa de acceso, políticas ACL y documentación técnica |
-| **Cesar** | `2025-XXXX` | Implementación de redundancia HSRP/STP, cotización y presupuesto |
+| **Cesar** | `2025-2387` | Implementación de redundancia HSRP/STP, cotización y presupuesto |
 | **José** | `2025-XXXX` | Gestión Scrum, bitácora de incidencias y validación de servicios |
 
 ---
