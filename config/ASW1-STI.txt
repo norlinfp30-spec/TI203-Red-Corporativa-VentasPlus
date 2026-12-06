@@ -1,0 +1,72 @@
+enable
+configure terminal
+hostname ASW1-STI
+no ip domain-lookup
+service password-encryption
+enable secret Cisco2026!
+spanning-tree mode rapid-pvst
+!
+vlan 10
+ name CALL-CENTER-STI
+vlan 15
+ name VOIP-STI
+vlan 20
+ name VENTAS-STI
+vlan 30
+ name ADMIN-STI
+vlan 40
+ name IT-STI
+vlan 99
+ name GESTION-STI
+vlan 200
+ name TRANSITO-WAN-ROM
+vlan 666
+ name PUERTOS-INACTIVOS
+vlan 999
+ name NATIVA-MUERTA
+!
+interface Ethernet0/0
+ description Trunk hacia DSW1-STI e0/2
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,15,20,30,40,99,200
+ switchport nonegotiate
+ no shutdown
+!
+interface Ethernet0/1
+ description Acceso PCC (VLAN 10 Call Center Santiago)
+ switchport mode access
+ switchport access vlan 10
+ spanning-tree portfast
+ spanning-tree bpduguard enable
+ switchport port-security
+ switchport port-security maximum 2
+ switchport port-security violation restrict
+ switchport port-security mac-address sticky
+ no shutdown
+!
+interface Ethernet0/2
+ description Transporte WAN hacia R-ROM e0/0
+ switchport mode access
+ switchport access vlan 200
+ spanning-tree portfast
+ no shutdown
+!
+interface Ethernet0/3
+ description Puerto sin uso aislado
+ switchport mode access
+ switchport access vlan 666
+ shutdown
+!
+interface Vlan99
+ description Gestion Switch Acceso Santiago
+ ip address 172.16.31.10 255.255.255.224
+ no shutdown
+!
+ip default-gateway 172.16.31.1
+line con 0
+ logging synchronous
+ exec-timeout 0 0
+end
+write memory

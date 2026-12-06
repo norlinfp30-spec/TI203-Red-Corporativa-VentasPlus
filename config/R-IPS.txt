@@ -1,0 +1,21 @@
+enable
+configure terminal
+hostname R-ISP
+no ip domain-lookup
+
+interface Loopback0
+ description Simulacion Internet Publico
+ ip address 8.8.8.8 255.255.255.255
+
+interface Ethernet0/0
+ description Enlace WAN hacia R-HQ (Santo Domingo)
+ ip address 139.0.0.1 255.255.255.252 no shutdown
+
+interface Ethernet0/1
+ description Enlace WAN hacia R-STI (Santiago)
+ ip address 139.0.0.9 255.255.255.252 no shutdown
+
+! Ruta estatica hacia enlace de transito WAN de La Romana (via Santiago) 
+ip route 139.0.0.12 255.255.255.252 139.0.0.10
+ end
+ write memory

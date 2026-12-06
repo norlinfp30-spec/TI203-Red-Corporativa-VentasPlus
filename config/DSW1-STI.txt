@@ -1,0 +1,146 @@
+enable
+configure terminal
+hostname DSW1-STI
+ip domain-name ventasplus.com.do
+no ip domain-lookup
+service password-encryption
+enable secret Cisco2026!
+ip routing
+service dhcp
+!
+username admin privilege 15 secret Cisco2026!
+crypto key generate rsa modulus 2048
+ip ssh version 2
+!
+spanning-tree mode rapid-pvst
+spanning-tree vlan 10,15,20 priority 24576
+spanning-tree vlan 30,40,99 priority 28672
+!
+vlan 10
+ name CALL-CENTER-STI
+vlan 15
+ name VOIP-STI
+vlan 20
+ name VENTAS-STI
+vlan 30
+ name ADMIN-STI
+vlan 40
+ name IT-STI
+vlan 99
+ name GESTION-STI
+vlan 200
+ name TRANSITO-WAN-ROM
+vlan 999
+ name NATIVA-MUERTA
+!
+interface Ethernet0/0
+ description Enlace P2P hacia R-STI e0/1
+ no switchport
+ ip address 172.16.11.18 255.255.255.252
+ ip ospf network point-to-point
+ no shutdown
+!
+interface Ethernet0/1
+ description Trunk Inter-Switch hacia DSW2-STI e0/0
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,15,20,30,40,99
+ switchport nonegotiate
+ no shutdown
+!
+interface Ethernet0/2
+ description Trunk hacia ASW1-STI e0/0 (incluye VLAN 200 WAN)
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk native vlan 999
+ switchport trunk allowed vlan 10,15,20,30,40,99,200
+ switchport nonegotiate
+ no shutdown
+!
+interface Vlan10
+ description Gateway Call Center Santiago (HSRP Activo)
+ ip address 172.16.16.2 255.255.252.0
+ ip helper-address 172.16.57.71
+ ip helper-address 172.16.57.70
+ standby version 2
+ standby 10 ip 172.16.16.1
+ standby 10 priority 110
+ standby 10 preempt
+ no shutdown
+!
+interface Vlan15
+ description Gateway VoIP Santiago (HSRP Activo)
+ ip address 172.16.20.2 255.255.252.0
+ ip helper-address 172.16.57.71
+ ip helper-address 172.16.57.70
+ standby version 2
+ standby 15 ip 172.16.20.1
+ standby 15 priority 110
+ standby 15 preempt
+ no shutdown
+!
+interface Vlan20
+ description Gateway Ventas Santiago (HSRP Activo)
+ ip address 172.16.24.2 255.255.252.0
+ ip helper-address 172.16.57.71
+ ip helper-address 172.16.57.70
+ standby version 2
+ standby 20 ip 172.16.24.1
+ standby 20 priority 110
+ standby 20 preempt
+ no shutdown
+!
+interface Vlan30
+ description Gateway Administracion Santiago (HSRP Standby)
+ ip address 172.16.28.2 255.255.254.0
+ ip helper-address 172.16.57.71
+ ip helper-address 172.16.57.70
+ standby version 2
+ standby 30 ip 172.16.28.1
+ standby 30 priority 90
+ standby 30 preempt
+ no shutdown
+!
+interface Vlan40
+ description Gateway IT Santiago (HSRP Standby)
+ ip address 172.16.30.2 255.255.255.0
+ ip helper-address 172.16.57.71
+ ip helper-address 172.16.57.70
+ standby version 2
+ standby 40 ip 172.16.30.1
+ standby 40 priority 90
+ standby 40 preempt
+ no shutdown
+!
+interface Vlan99
+ description Gateway Gestion Santiago (HSRP Standby)
+ ip address 172.16.31.2 255.255.255.224
+ standby version 2
+ standby 99 ip 172.16.31.1
+ standby 99 priority 90
+ standby 99 preempt
+ no shutdown
+!
+interface Vlan200
+ description Gateway publico de transito hacia R-ROM e0/0
+ ip address 139.0.0.13 255.255.255.252
+ no shutdown
+!
+router ospf 1
+ router-id 2.2.2.2
+ passive-interface default
+ no passive-interface Ethernet0/0
+ network 172.16.16.0 0.0.15.255 area 10
+ network 172.16.11.16 0.0.0.3 area 10
+!
+ip route 0.0.0.0 0.0.0.0 172.16.11.17 250
+!
+line con 0
+ logging synchronous
+ exec-timeout 0 0
+line vty 0 4
+ login local
+ transport input ssh
+end
+write memory

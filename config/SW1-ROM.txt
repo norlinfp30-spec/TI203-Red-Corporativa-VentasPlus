@@ -1,0 +1,61 @@
+enable
+configure terminal
+hostname SW1-ROM
+no ip domain-lookup
+service password-encryption
+enable secret Cisco2026!
+spanning-tree mode rapid-pvst
+!
+vlan 10
+ name CALL-CENTER-ROM
+vlan 15
+ name VOIP-ROM
+vlan 20
+ name VENTAS-ROM
+vlan 30
+ name ADMIN-ROM
+vlan 99
+ name GESTION-ROM
+vlan 666
+ name PUERTOS-INACTIVOS
+vlan 999
+ name NATIVA-MUERTA
+!
+interface Ethernet0/0
+ description Trunk hacia R-ROM e0/1
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk allowed vlan 10,15,20,30,99
+ no shutdown
+!
+interface Ethernet0/1
+ description Trunk hacia SW2-ROM e0/1
+ switchport trunk encapsulation dot1q
+ switchport mode trunk
+ switchport trunk allowed vlan 10,15,20,30,99
+ no shutdown
+!
+interface Ethernet0/2
+ description Acceso PCD (VLAN 10 Call Center La Romana)
+ switchport mode access
+ switchport access vlan 10
+ spanning-tree portfast
+ no shutdown
+!
+interface Ethernet0/3
+ description Puerto sin uso aislado
+ switchport mode access
+ switchport access vlan 666
+ shutdown
+!
+interface Vlan99
+ description Gestion SW1 La Romana
+ ip address 172.16.63.10 255.255.255.240
+ no shutdown
+!
+ip default-gateway 172.16.63.1
+line con 0
+ logging synchronous
+ exec-timeout 0 0
+end
+write memory

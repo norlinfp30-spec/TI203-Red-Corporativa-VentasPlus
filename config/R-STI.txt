@@ -1,0 +1,90 @@
+enable
+configure terminal
+hostname R-STI
+ip domain-name ventasplus.com.do
+no ip domain-lookup
+service password-encryption
+enable secret Cisco2026!
+!
+username admin privilege 15 secret Cisco2026!
+crypto key generate rsa modulus 2048
+ip ssh version 2
+!
+interface Loopback0
+ description Router-ID OSPF Santiago
+ ip address 10.255.255.2 255.255.255.255
+!
+interface Ethernet0/0
+ description Enlace WAN hacia R-ISP e0/1
+ ip address 139.0.0.10 255.255.255.252
+ ip nat outside
+ no shutdown
+!
+interface Ethernet0/1
+ description Enlace P2P hacia DSW1-STI e0/0
+ ip address 172.16.11.17 255.255.255.252
+ ip nat inside
+ ip ospf network point-to-point
+ no shutdown
+!
+interface Ethernet0/2
+ description Enlace P2P hacia DSW2-STI e0/1
+ ip address 172.16.11.21 255.255.255.252
+ ip nat inside
+ ip ospf network point-to-point
+ no shutdown
+!
+! --- Tunel GRE/IPsec hacia Sede Central (R-HQ) ---
+crypto isakmp policy 10
+ encr aes 256
+ hash sha256
+ authentication pre-share
+ group 14
+ lifetime 86400
+crypto isakmp key VPNVentas2026! address 139.0.0.2
+!
+crypto ipsec transform-set TS-VENTAS esp-aes 256 esp-sha256-hmac
+ mode transport
+!
+crypto ipsec profile PROF-VPN
+ set transform-set TS-VENTAS
+!
+interface Tunnel10
+ description Tunel GRE/IPsec Santiago - Sede Central
+ ip address 10.255.0.2 255.255.255.252
+ ip mtu 1400
+ ip tcp adjust-mss 1360
+ ip ospf network point-to-point
+ tunnel source Ethernet0/0
+ tunnel destination 139.0.0.2
+ tunnel protection ipsec profile PROF-VPN
+!
+router ospf 1
+ router-id 2.2.2.1
+ passive-interface default
+ no passive-interface Ethernet0/1
+ no passive-interface Ethernet0/2
+ no passive-interface Tunnel10
+ network 10.255.0.0 0.0.0.3 area 0
+ network 10.255.255.2 0.0.0.0 area 10
+ network 172.16.11.16 0.0.0.3 area 10
+ network 172.16.11.20 0.0.0.3 area 10
+!
+ip access-list extended ACL-NAT-PAT
+ deny ip 172.16.0.0 0.0.255.255 172.16.0.0 0.0.255.255
+ permit ip 172.16.0.0 0.0.255.255 any
+!
+ip nat inside source list ACL-NAT-PAT interface Ethernet0/0 overload
+ip route 0.0.0.0 0.0.0.0 139.0.0.9
+! Ruta de transito WAN hacia La Romana via DSW1-STI
+ip route 139.0.0.12 255.255.255.252 172.16.11.18
+!
+line con 0
+ logging synchronous
+ exec-timeout 0 0
+line vty 0 4
+ login local
+ transport input ssh
+end
+write memory
+

@@ -1,0 +1,209 @@
+=== 14.1 CONFIGURACION DE RED ESTATICA MULTIHOMED (NETPLAN) ===
+sudo rm -f /etc/netplan/00-installer-config.yaml /etc/netplan/50-cloud-init.yaml
+sudo tee /etc/netplan/01-netcfg.yaml > /dev/null << 'EOF'
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    ens3:
+      addresses:
+        - 172.16.57.70/27
+        - 172.16.57.71/27
+        - 172.16.57.72/27
+        - 172.16.57.73/27
+        - 172.16.57.74/27
+        - 172.16.57.75/27
+      gateway4: 172.16.57.65
+      nameservers:
+        addresses: [172.16.57.70]
+        search: [ventasplus.com.do]
+EOF
+sudo netplan apply && sudo ip link set ens4 down
+
+
+=== 14.2 SCRIPT COMPLETO DE SERVICIOS CENTRALES (setup_servidor.sh) ===
+cat << 'EOF' > /home/user/setup_servidor.sh
+#!/bin/bash
+set -e
+
+apt-get update -y
+DEBIAN_FRONTEND=noninteractive apt-get install -y \
+  bind9 isc-dhcp-server apache2 postfix dovecot-imapd dovecot-pop3d \
+  freeradius freeradius-utils nfs-kernel-server chrony rsyslog \
+  snmpd tftpd-hpa python3-paramiko
+
+# 1. Creacion de cuentas corporativas del equipo
+for u in nolberto lia sebastian cesar jose; do
+  id -u "$u" &>/dev/null || useradd -m -s /bin/bash "$u"
+  echo "$u:Ventas2026!" | chpasswd
+done
+
+# 2. DNS Corporativo (BIND9 en 172.16.57.70)
+cat << 'ZEOF' > /etc/bind/named.conf.local
+zone "ventasplus.com.do" {
+    type master;
+    file "/etc/bind/db.ventasplus.com.do";
+};
+zone "16.172.in-addr.arpa" {
+    type master;
+    file "/etc/bind/db.172.16";
+};
+ZEOF
+
+cat << 'ZEOF' > /etc/bind/db.ventasplus.com.do
+$TTL 604800
+@   IN  SOA ns1.ventasplus.com.do. admin.ventasplus.com.do. ( 2 604800 86400 2419200 604800 )
+@       IN  NS  ns1.ventasplus.com.do.
+@       IN  MX 10 mail.ventasplus.com.do.
+ns1     IN  A   172.16.57.70
+dhcp    IN  A   172.16.57.71
+www     IN  A   172.16.57.72
+mail    IN  A   172.16.57.73
+radius  IN  A   172.16.57.74
+nfs     IN  A   172.16.57.75
+ntp     IN  A   172.16.57.75
+syslog  IN  A   172.16.57.75
+tftp    IN  A   172.16.57.75
+ZEOF
+
+cat << 'ZEOF' > /etc/bind/db.172.16
+$TTL 604800
+@   IN  SOA ns1.ventasplus.com.do. admin.ventasplus.com.do. ( 2 604800 86400 2419200 604800 )
+@       IN  NS  ns1.ventasplus.com.do.
+70.57   IN  PTR ns1.ventasplus.com.do.
+71.57   IN  PTR dhcp.ventasplus.com.do.
+72.57   IN  PTR www.ventasplus.com.do.
+73.57   IN  PTR mail.ventasplus.com.do.
+74.57   IN  PTR radius.ventasplus.com.do.
+75.57   IN  PTR syslog.ventasplus.com.do.
+ZEOF
+
+# 3. DHCP Centralizado (isc-dhcp-server en 172.16.57.71)
+sed -i 's/^INTERFACESv4=.*/INTERFACESv4="ens3"/' /etc/default/isc-dhcp-server
+cat << 'DEOF' > /etc/dhcp/dhcpd.conf
+default-lease-time 3600;
+max-lease-time 7200;
+authoritative;
+option domain-name "ventasplus.com.do";
+option domain-name-servers 172.16.57.70;
+
+subnet 172.16.57.64 netmask 255.255.255.224 {}
+
+# Sede Santo Domingo (HQ)
+subnet 172.16.32.0 netmask 255.255.248.0 {
+  range 172.16.32.50 172.16.39.250;
+  option routers 172.16.32.1;
+}
+subnet 172.16.40.0 netmask 255.255.248.0 {
+  range 172.16.40.50 172.16.47.250;
+  option routers 172.16.40.1;
+}
+subnet 172.16.48.0 netmask 255.255.252.0 {
+  range 172.16.48.50 172.16.51.250;
+  option routers 172.16.48.1;
+}
+subnet 172.16.52.0 netmask 255.255.254.0 {
+  range 172.16.52.50 172.16.53.250;
+  option routers 172.16.52.1;
+}
+subnet 172.16.54.0 netmask 255.255.254.0 {
+  range 172.16.54.50 172.16.55.250;
+  option routers 172.16.54.1;
+}
+subnet 172.16.56.0 netmask 255.255.255.0 {
+  range 172.16.56.50 172.16.56.250;
+  option routers 172.16.56.1;
+}
+
+# Sede Santiago (STI)
+subnet 172.16.16.0 netmask 255.255.252.0 {
+  range 172.16.16.50 172.16.19.250;
+  option routers 172.16.16.1;
+}
+subnet 172.16.20.0 netmask 255.255.252.0 {
+  range 172.16.20.50 172.16.23.250;
+  option routers 172.16.20.1;
+}
+subnet 172.16.24.0 netmask 255.255.252.0 {
+  range 172.16.24.50 172.16.27.250;
+  option routers 172.16.24.1;
+}
+subnet 172.16.28.0 netmask 255.255.254.0 {
+  range 172.16.28.50 172.16.29.250;
+  option routers 172.16.28.1;
+}
+subnet 172.16.30.0 netmask 255.255.255.0 {
+  range 172.16.30.50 172.16.30.250;
+  option routers 172.16.30.1;
+}
+DEOF
+
+# 4. Portal Web Corporativo (Apache2 en 172.16.57.72)
+cat << 'HEOF' > /var/www/html/index.html
+<!DOCTYPE html><html><head><meta charset="UTF-8"><title>VentasPlus S.R.L.</title></head>
+<body><h1>Portal Corporativo VentasPlus S.R.L.</h1>
+<p>Red Multisede: Santo Domingo HQ, Santiago y La Romana.</p></body></html>
+HEOF
+
+# 5. Servidor AAA (FreeRADIUS en 172.16.57.74)
+cat << 'REOF' >> /etc/freeradius/3.0/clients.conf
+client red_corporativa {
+    ipaddr = 172.16.0.0/16
+    secret = RadiusVentas2026!
+}
+REOF
+
+for u in nolberto lia sebastian cesar jose; do
+  echo "$u Cleartext-Password := \"Ventas2026!\"" >> /etc/freeradius/3.0/users
+done
+
+# 6. NFS, TFTP, Syslog Remoto y SNMP (172.16.57.75)
+mkdir -p /srv/nfs/respaldos /srv/tftp /home/user/backups_red
+chmod -R 777 /srv/nfs/respaldos /srv/tftp /home/user/backups_red
+echo "/srv/nfs/respaldos 172.16.0.0/16(rw,sync,no_subtree_check)" > /etc/exports
+exportfs -ra
+
+sed -i 's/^#module(load="imudp")/module(load="imudp")/' /etc/rsyslog.conf
+sed -i 's/^#input(type="imudp" port="514")/input(type="imudp" port="514")/' /etc/rsyslog.conf
+echo "rocommunity VentasSNMP 172.16.0.0/16" >> /etc/snmp/snmpd.conf
+
+# Reinicio de todos los servicios
+systemctl restart bind9 isc-dhcp-server apache2 postfix dovecot freeradius nfs-kernel-server chrony rsyslog snmpd tftpd-hpa
+echo "=== TODOS LOS SERVICIOS CONFIGURADOS Y ACTIVOS ==="
+EOF
+chmod +x /home/user/setup_servidor.sh
+sudo /home/user/setup_servidor.sh
+
+
+=== 14.3 SCRIPT DE AUTOMATIZACION PYTHON (backup_red.py) ===
+cat << 'EOF' > /home/user/backup_red.py
+import paramiko
+import time
+
+equipos = {
+    "R-HQ": "172.16.57.134",
+    "DSW1-HQ": "172.16.57.2",
+    "DSW2-HQ": "172.16.57.3",
+    "R-STI": "172.16.11.17",
+    "DSW1-STI": "172.16.31.2",
+    "DSW2-STI": "172.16.31.3",
+    "R-ROM": "10.255.0.6"
+}
+
+for nombre, ip in equipos.items():
+    try:
+        ssh = paramiko.SSHClient()
+        ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+        ssh.connect(ip, username="admin", password="Cisco2026!", timeout=8)
+        shell = ssh.invoke_shell()
+        shell.send("terminal length 0\nshow running-config\n")
+        time.sleep(3)
+        salida = shell.recv(65535).decode("utf-8", errors="ignore")
+        with open(f"/home/user/backups_red/{nombre}_running.txt", "w") as f:
+            f.write(salida)
+        print(f"[OK] Respaldo guardado: {nombre}_running.txt")
+        ssh.close()
+    except Exception as e:
+        print(f"[ERROR] {nombre} ({ip}): {e}")
+EOF
+python3 /home/user/backup_red.py
