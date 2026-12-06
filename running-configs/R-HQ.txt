@@ -1,0 +1,225 @@
+Building configuration...
+
+Current configuration : 4226 bytes
+!
+version 15.4
+service timestamps debug datetime msec
+service timestamps log datetime msec
+service password-encryption
+!
+hostname R-HQ
+!
+boot-start-marker
+boot-end-marker
+!
+!
+!
+aaa new-model
+!
+!
+aaa authentication login default group radius local
+!
+!
+!
+!
+!         
+aaa session-id common
+mmi polling-interval 60
+no mmi auto-configure
+no mmi pvc
+mmi snmp-timeout 180
+!
+!
+!
+!
+!
+!
+!
+!
+
+
+!
+!
+!
+!
+no ip domain lookup
+ip domain name ventasplus.com.do
+ip cef
+no ipv6 cef
+!
+multilink bundle-name authenticated
+!
+!
+!
+!
+!
+!
+!
+!
+username admin privilege 15 secret 5 $1$GdHi$rfPvStr6kNYqeQZwsoSeA1
+username nolberto privilege 15 secret 5 $1$7ude$hcUNm/20bPlZHGmFcqQYw1
+!
+redundancy
+!
+lldp run
+!
+ip ssh version 2
+!
+class-map match-any CM-VOZ
+ match ip dscp ef 
+ match access-group name ACL-VOZ
+!         
+policy-map PM-WAN-QOS
+ class CM-VOZ
+  priority percent 20
+  set dscp ef
+ class class-default
+  fair-queue
+!
+! 
+!
+!
+!
+!
+crypto isakmp policy 10
+ encr aes 256
+ hash sha256
+ authentication pre-share
+ group 14
+crypto isakmp key VPNVentasPlus2026! address 139.0.0.10     
+crypto isakmp key VPNVentasPlus2026! address 139.0.0.14     
+!
+!
+crypto ipsec transform-set TS-VPN esp-aes 256 esp-sha-hmac 
+ mode transport
+!
+crypto ipsec profile PROF-IPSEC
+ set transform-set TS-VPN 
+!
+!
+!
+!
+!
+!
+!
+interface Tunnel0
+ description Tunel GRE/IPsec hacia Santiago
+ ip address 172.16.11.1 255.255.255.252
+ ip mtu 1400
+ ip tcp adjust-mss 1360
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 7 153D383C221C2E2A3C32267043554042
+ ip ospf network point-to-point
+ tunnel source Ethernet0/0
+ tunnel destination 139.0.0.10
+ tunnel protection ipsec profile PROF-IPSEC
+!
+interface Tunnel1
+ description Tunel GRE/IPsec hacia La Romana
+ ip address 172.16.11.5 255.255.255.252
+ ip mtu 1400
+ ip tcp adjust-mss 1360
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 7 0524353F077A4B070D0404405B5E526B
+ ip ospf network point-to-point
+ tunnel source Ethernet0/0
+ tunnel destination 139.0.0.14
+ tunnel protection ipsec profile PROF-IPSEC
+!
+interface Ethernet0/0
+ description Salida a Internet R-ISP
+ ip address 139.0.0.2 255.255.255.248
+ ip nat outside
+ ip virtual-reassembly in
+ service-policy output PM-WAN-QOS
+!
+interface Ethernet0/1
+ description Enlace P2P hacia DSW2-HQ
+ ip address 172.16.11.13 255.255.255.252
+ ip nat inside
+ ip virtual-reassembly in
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 7 002B2036226D0E081B205F1C594B5356
+ ip ospf network point-to-point
+!
+interface Ethernet0/2
+ description Enlace P2P hacia DSW1-HQ
+ ip address 172.16.11.9 255.255.255.252
+ ip nat inside
+ ip virtual-reassembly in
+ ip ospf authentication message-digest
+ ip ospf message-digest-key 1 md5 7 153D383C221C2E2A3C32267043554042
+ ip ospf network point-to-point
+!
+interface Ethernet0/3
+ no ip address
+ shutdown
+!
+router ospf 1
+ router-id 1.1.1.1
+ passive-interface default
+ no passive-interface Ethernet0/1
+ no passive-interface Ethernet0/2
+ no passive-interface Tunnel0
+ no passive-interface Tunnel1
+ network 172.16.11.0 0.0.0.3 area 0
+ network 172.16.11.4 0.0.0.3 area 0
+ network 172.16.11.8 0.0.0.3 area 0
+ network 172.16.11.12 0.0.0.3 area 0
+ default-information originate
+!
+ip forward-protocol nd
+!
+!
+no ip http server
+no ip http secure-server
+ip nat inside source list ACL-NAT interface Ethernet0/0 overload
+ip nat inside source static 172.16.57.72 139.0.0.3
+ip route 0.0.0.0 0.0.0.0 139.0.0.1
+!
+ip access-list standard ACL-NAT
+ permit 172.16.32.0 0.0.31.255
+ip access-list standard ACL-VTY
+ permit 172.16.56.0 0.0.0.255
+ permit 172.16.57.0 0.0.0.63
+ permit 172.16.30.0 0.0.0.255
+ permit 172.16.31.0 0.0.0.31
+ permit 172.16.13.128 0.0.0.31
+ permit 172.16.13.160 0.0.0.15
+!
+ip access-list extended ACL-VOZ
+ permit udp 172.16.40.0 0.0.7.255 any range 16384 32767
+!
+logging host 172.16.57.75
+!
+snmp-server community VENTASPLUS-RO RO
+!
+!
+!
+radius server RADIUS-HQ
+ address ipv4 172.16.57.74 auth-port 1812 acct-port 1813
+ key 7 04690A0206345F780C17111601595C567C6A
+!
+!
+control-plane
+!
+!
+!
+!
+!         
+!
+!
+banner motd ^CC ACCESO RESTRINGIDO - VENTASPLUS HQ ^C
+!
+line con 0
+ exec-timeout 5 0
+ logging synchronous
+line aux 0
+line vty 0 4
+ access-class ACL-VTY in
+ exec-timeout 5 0
+ transport input ssh
+!
+ntp server 172.16.57.75
+!
+end
