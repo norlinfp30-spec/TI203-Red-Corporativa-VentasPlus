@@ -1,7 +1,21 @@
+<div align="center">
+
+![Banner VentasPlus](img/topologia/banner.png)
+
+</div>
+
+---
+
 ## 🎯 ¿De qué trata?
 
 Diseño e implementación de una infraestructura de red corporativa multisede para la empresa **VentasPlus** (`ventasplus.com.do` — Santo Domingo HQ, Santiago y La Romana), diseñada bajo un modelo jerárquico confiable, seguro y escalable (con proyección de crecimiento del **40 %** a 5 años sobre el bloque `172.16.11.0/16`), integrando servicios centrales en Linux y automatización:
 
+| ⚙️ Pilar | 🔧 Tecnología |
+| :--- | :--- |
+| **Segmentación departamental** | VLANs + Enlaces Troncales 802.1Q + VLSM (`172.16.11.0/16` con 40 % de crecimiento) |
+| **Gateway siempre disponible** | HSRPv2 con *preempt* y balanceo de carga por VLAN en HQ y Santiago |
+| **Redundancia de Capa 2** | Rapid-PVST+ (Root Bridge alineado con HSRP) + EtherChannel LACP |
+| **Enrutamiento y WAN
 | ⚙️ Pilar | 🔧 Tecnología |
 | :--- | :--- |
 | **Segmentación departamental** | VLANs + Enlaces Troncales 802.1Q + VLSM (`172.16.11.0/16` con 40 % de crecimiento) |
